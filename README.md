@@ -31,7 +31,7 @@ You message Bots like teammates. They finish work end to end and only ask you wh
 </p>
 
 - **A team of Bots**: named teammates, each with one job, its own chat, and its own memory.
-- **Memory that grows**: Bots save your rules and preferences as plain files. Ask "What do you remember about me?"
+- **Memory that grows**: each Bot keeps a soul, an identity, curated long-term memory, and raw daily notes as plain files, and folds the day's notes into long-term memory every night. Ask "What do you remember about me?"
 - **Routines**: run a Bot on a schedule. Bots create their own cron jobs.
 - **Bot to Bot**: Bots ask each other for help and pass work along.
 - **Any agent**: Claude Code, Codex, or Pi, through one small adapter each.

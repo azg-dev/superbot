@@ -9,7 +9,10 @@ One Rust binary, `botd`. It serves the web app, stores everything in SQLite, and
 - **A run** spawns the harness CLI in the shared workspace, streams its JSON events, and saves each text block as a chat bubble.
 - **Live updates** go to the browser over one Server-Sent Events stream: new messages, streaming text, and what the Bot is doing ("Running: ls").
 - **Memory** is plain files, re-sent in the system prompt every run. The Bot edits them itself:
-  - `DATA_DIR/bots/<id>/MEMORY.md`: one Bot's job, rules, and work log.
+  - `DATA_DIR/bots/<id>/SOUL.md`: persona - tone and values.
+  - `DATA_DIR/bots/<id>/IDENTITY.md`: name, robot, role.
+  - `DATA_DIR/bots/<id>/MEMORY.md`: curated long-term memory (job, rules, open loops).
+  - `DATA_DIR/bots/<id>/memory/YYYY-MM-DD.md`: raw daily notes. A nightly "Memory consolidation" routine folds them into MEMORY.md.
   - `DATA_DIR/USER.md`: facts about the user, shared by all Bots.
 - **The computer** is `WORKSPACE_DIR`, shared by all Bots, like Grok Bot's shared VM.
 - **Routines** are cron schedules. Bots create them with the `botctl` CLI, which works from any harness's shell.

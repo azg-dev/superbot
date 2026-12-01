@@ -4,6 +4,7 @@
 mod adapters;
 mod cron;
 mod db;
+mod memory;
 mod runner;
 mod screen;
 

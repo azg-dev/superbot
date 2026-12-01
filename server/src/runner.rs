@@ -3,6 +3,7 @@
 
 use crate::adapters::{self, AbortReason, AgentEvent, RunInput};
 use crate::db::{Bot, BotPatch, Db, Message};
+use crate::memory;
 use crate::screen::{self, Screens};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -100,22 +101,31 @@ impl App {
     pub fn bot_dir(&self, id: &str) -> PathBuf {
         self.cfg.data_dir.join("bots").join(id)
     }
-    fn memory_file(&self, id: &str) -> PathBuf {
-        self.bot_dir(id).join("MEMORY.md")
-    }
     fn user_file(&self) -> PathBuf {
         self.cfg.data_dir.join("USER.md")
     }
 
     pub fn init_bot_files(&self, bot: &Bot) {
-        let _ = std::fs::create_dir_all(self.bot_dir(&bot.id));
-        let mem = self.memory_file(&bot.id);
-        if !mem.exists() {
-            let _ = std::fs::write(&mem, format!("# {}\n\n## Job\n\nNot set yet. Ask the user.\n\n## Rules\n\n## Work log\n", bot.name));
-        }
+        let dir = self.bot_dir(&bot.id);
+        let _ = std::fs::create_dir_all(&dir);
+        memory::seed(&dir, &bot.name, &bot.shape, &bot.color, &bot.harness);
         let user = self.user_file();
         if !user.exists() {
             let _ = std::fs::write(&user, format!("# About the user\n\n- Name: {}\n", self.cfg.user_name));
+        }
+        // The nightly "dreaming" pass, seeded once per Bot. A normal routine,
+        // so the user can retime, disable, or delete it.
+        let marker = dir.join(".consolidation-seeded");
+        if !marker.exists() {
+            if self.db.routines(Some(&bot.id)).iter().all(|r| r.name != "Memory consolidation") {
+                self.db.add_routine(
+                    &bot.id,
+                    "Memory consolidation",
+                    "0 3 * * *",
+                    "Nightly memory consolidation (\"dreaming\"). Read your daily notes in memory/ for yesterday and today. Fold anything lasting (decisions, preferences, finished work, open loops) into MEMORY.md, keeping it short. Leave day-specific detail in the daily notes. If nothing is new, do nothing.",
+                );
+            }
+            let _ = std::fs::write(&marker, "");
         }
     }
 
@@ -383,6 +393,14 @@ impl App {
 
     fn system_prompt(&self, bot: &Bot) -> String {
         let read = |p: PathBuf| std::fs::read_to_string(p).unwrap_or_default().trim().to_string();
+        let bot_dir = self.bot_dir(&bot.id);
+        let mut daily = String::new();
+        for (label, date) in [("today", memory::today()), ("yesterday", memory::yesterday())] {
+            let notes = memory::read_daily(&bot_dir, date);
+            if !notes.is_empty() {
+                daily.push_str(&format!("<{label}>\n{notes}\n</{label}>\n"));
+            }
+        }
         let others: Vec<String> =
             self.db.bots().iter().filter(|b| b.id != bot.id).map(|b| format!("- {} (id {})", b.name, b.id)).collect();
         let primary = if bot.primary {
@@ -399,16 +417,27 @@ They talk to you in a chat app, like messaging a coworker. Finish work end to en
 - Files, browser sign-ins, and credentials on it are shared by all Bots. Keep durable work in clear project folders.
 
 ## Memory
-- Your memory file: {mem_path}. It holds your job, the user's rules and preferences for you, and a short dated log of important work.
-- Shared facts about the user, used by every Bot: {user_path}. Name, time zone, and similar.
-- Update these files yourself when you learn something lasting, without asking. Keep them short. Never store passwords, keys, or card numbers.
-- Current contents:
+Your memory is plain markdown files. Read and edit them yourself:
+- {soul_path}: who you are - tone and values. It is yours; let it evolve as you learn what works.
+- {identity_path}: your name, robot, and role.
+- {mem_path}: curated long-term memory - your job, the user's rules and preferences, open loops. Keep it short.
+- {daily_path}: one raw log per day, memory/YYYY-MM-DD.md. Append what happened and what you learned as you work. Your nightly Memory consolidation routine folds it into {mem_path}.
+- {user_path}: shared facts about the user, used by every Bot. Name, time zone, and similar.
+Update these files when you learn something lasting, without asking. Never store passwords, keys, or card numbers.
+Current contents:
+<soul>
+{soul}
+</soul>
+<identity>
+{identity}
+</identity>
 <memory>
 {mem}
 </memory>
 <user>
 {user_facts}
 </user>
+{daily}
 
 ## Routines
 - For recurring or scheduled work, use `{botctl}`. Run `{botctl} help` to see how.
@@ -434,10 +463,16 @@ Current time: {now}."#,
             screen = if self.screens.is_some() { screen_prompt(&self.cfg.bin_dir.join("botctl").display().to_string()) } else { String::new() },
             user = self.cfg.user_name,
             ws = self.cfg.workspace.display(),
-            mem_path = self.memory_file(&bot.id).display(),
+            soul_path = memory::soul_file(&bot_dir).display(),
+            identity_path = memory::identity_file(&bot_dir).display(),
+            mem_path = memory::memory_file(&bot_dir).display(),
+            daily_path = memory::daily_dir(&bot_dir).display(),
             user_path = self.user_file().display(),
-            mem = read(self.memory_file(&bot.id)),
+            soul = memory::read(&memory::soul_file(&bot_dir)),
+            identity = memory::read(&memory::identity_file(&bot_dir)),
+            mem = memory::read(&memory::memory_file(&bot_dir)),
             user_facts = read(self.user_file()),
+            daily = daily,
             others = if others.is_empty() { "None yet.".into() } else { others.join("\n") },
             now = chrono::Local::now().format("%A, %B %-d, %Y, %H:%M (UTC%:z)"),
         )
