@@ -109,3 +109,8 @@ Early. Chat with Bots on Claude Code, Codex, or Pi works, with memory, routines,
 ## License
 
 MIT
+
+
+## Code mode (opt-in)
+
+Set `SUPERBOT_CODE_MODE=1` to run pi Bots with pi's built-in `codemode` tool and dsh Bots in PTC (`run_code`) mode. See [docs/code-mode.md](docs/code-mode.md). Untested.

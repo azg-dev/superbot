@@ -26,6 +26,10 @@ impl Adapter for Pi {
         if let Some(e) = &input.effort {
             a.extend(["--thinking".into(), e.clone()]);
         }
+        // Opt-in code mode: pi's built-in `codemode` tool (QuickJS sandbox).
+        if std::env::var("SUPERBOT_CODE_MODE").is_ok_and(|v| v == "1") {
+            a.extend(["--tools".into(), "+codemode".into()]);
+        }
         // A leading "@" would make pi read a file, so pad it.
         let p = &input.prompt;
         a.extend(["--".into(), if p.starts_with('@') { format!(" {p}") } else { p.clone() }]);

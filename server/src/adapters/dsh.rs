@@ -28,6 +28,15 @@ impl Adapter for Dsh {
             "--permission-mode".into(), "workspace-write".into(),
             "--approval-policy".into(), "never".into(),
         ];
+        // Opt-in code mode: dsh's PTC root (`run_code`) via a --patch overlay
+        // that turns the native tool registry off. Written next to the Bot state.
+        if std::env::var("SUPERBOT_CODE_MODE").is_ok_and(|v| v == "1") {
+            let patch = input.state_dir.join("dsh-ptc.yml");
+            let body = "- id: tool-registry-native\n  disabled: true\n\n- id: tool-registry-ptc\n  disabled: false\n";
+            if std::fs::write(&patch, body).is_ok() {
+                a.extend(["--patch".into(), patch.display().to_string()]);
+            }
+        }
         if let Some(id) = &input.session_id {
             self.saw_session = true;
             a.extend(["--session-id".into(), id.clone()]);
